@@ -42,6 +42,8 @@ internal static class Program
     [STAThread]
     public static int Main(string[] args)
     {
+        if (args.Length > 0 && args[0] == "--apply-update") return UpdateInstaller.RunWorker(args);
+        if (args is ["--update-status"]) { Console.WriteLine(Flow.LastUpdate()); return 0; }
         if (args is ["--verify-client"]) return ClientInstallation.Diagnose();
         if (args is ["--hello-status"])
             return System.Threading.Tasks.Task.Run(WindowsHello.StatusAsync).GetAwaiter().GetResult();
@@ -49,6 +51,8 @@ internal static class Program
         if (args is ["--check"])
             return System.Threading.Tasks.Task.Run(ClientUi.CheckCurrentWindow).GetAwaiter().GetResult();
 #if DEBUG
+        if (args is ["--update-probe"])
+            return System.Threading.Tasks.Task.Run(GitHubUpdates.ProbeAsync).GetAwaiter().GetResult();
         if (args is ["--self-test"] or ["--ci-test"] or ["--ui-test"])
         {
             try
@@ -64,6 +68,9 @@ internal static class Program
                     AttemptTests.Run();
                     SetupTests.Run();
                     AsarIntegrityTests.Run();
+                    UpdateInstallerTests.Run();
+                    UpdatePackageTests.Run();
+                    GitHubUpdateTests.Run();
                     bool requireClient = args[0] == "--self-test";
                     ClientInstallationTests.Run(requireClient);
                     if ((requireClient && !TrustedClient.CheckFiles()) || TrustedClient.StillActive(IntPtr.Zero, 0))
@@ -78,6 +85,7 @@ internal static class Program
         if (args.Length > 0 && args is not ["--tray"]) return 2;
         try
         {
+            if (UpdateInstaller.AnotherUpdateInProgress) return 0;
             using var single = new Mutex(true, @"Local\VpnOtpAssistant.Instance", out bool first);
             using var signal = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\VpnOtpAssistant.Show");
             if (!first)
@@ -92,7 +100,11 @@ internal static class Program
                 app.Dispatcher.InvokeAsync(() => tray.Open()), null, Timeout.Infinite, false);
             try
             {
-                app.Startup += (_, _) => tray.Begin(args.Length == 0);
+                app.Startup += (_, _) =>
+                {
+                    tray.Begin(args.Length == 0);
+                    UpdateInstaller.SignalReady();
+                };
                 return app.Run();
             }
             finally { wait.Unregister(null); }
@@ -115,6 +127,7 @@ internal sealed class Tray : IDisposable
     private readonly Forms.ToolStripMenuItem pause;
     private readonly Forms.ToolStripMenuItem startup;
     private readonly Forms.ToolStripMenuItem forget;
+    private readonly UpdateController updates;
     private Watcher? watcher;
     private SetupWindow? setup;
     private bool exiting;
@@ -139,6 +152,11 @@ internal sealed class Tray : IDisposable
         menu.Items.Add(startup);
         forget = new Forms.ToolStripMenuItem("Удалить ключ…", null, (_, _) => Forget());
         menu.Items.Add(forget);
+        updates = new UpdateController(menu, Balloon,
+            () => !exiting && !paused && setup == null && watcher != null && !menu.Visible &&
+                app.Windows.Count == 0 && !TrustedClient.TryGet(out _, out _, out _),
+            Exit, application.Dispatcher);
+        menu.Opening += (_, e) => e.Cancel = updates.Installing;
         menu.Items.Add(new Forms.ToolStripSeparator());
         menu.Items.Add("Выход", null, (_, _) => Exit());
         icon = new Forms.NotifyIcon
@@ -215,7 +233,7 @@ internal sealed class Tray : IDisposable
 
     internal void Open()
     {
-        if (exiting) return;
+        if (exiting || updates.Installing) return;
         if (setup != null) { setup.WindowState = WindowState.Normal; setup.Activate(); return; }
         bool exists = false;
         string profile = "";
@@ -266,6 +284,7 @@ internal sealed class Tray : IDisposable
     }
     public void Dispose()
     {
+        updates.Dispose();
         Stop();
         icon.Visible = false;
         icon.ContextMenuStrip?.Dispose();

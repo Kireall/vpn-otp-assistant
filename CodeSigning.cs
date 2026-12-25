@@ -77,7 +77,26 @@ internal static class CodeSigning
             && country == "US" && registration == "3761256";
     }
 
-    internal static bool Verify(FileStream stream, out int status)
+    internal static bool Verify(FileStream stream, out int status) => VerifySignedBy(stream, OpenVpnPublisher, out status);
+
+    internal static bool VerifyGitCredentialManager(FileStream stream) =>
+        VerifySignedBy(stream, subject =>
+        {
+            string? org = null, country = null;
+            foreach (var attr in subject.EnumerateRelativeDistinguishedNames())
+            {
+                if (attr.HasMultipleElements) return false;
+                if (attr.GetSingleElementType().Value == "2.5.4.10")
+                {
+                    if (org != null) return false;
+                    org = attr.GetSingleElementValue();
+                }
+                if (attr.GetSingleElementType().Value == "2.5.4.6") country = attr.GetSingleElementValue();
+            }
+            return country == "US" && org is "GitHub" or "GitHub, Inc." or "GitHub Inc.";
+        }, out _);
+
+    private static bool VerifySignedBy(FileStream stream, Func<X500DistinguishedName, bool> publisher, out int status)
     {
         status = -1;
         Guid policy = new("00AAC56B-CD44-11d0-8CC2-00C04FC295EE"); // WINTRUST_ACTION_GENERIC_VERIFY_V2
@@ -113,7 +132,7 @@ internal static class CodeSigning
             var entry = Marshal.PtrToStructure<ProviderCertPrefix>(cert);
             if (entry.Size < Marshal.SizeOf<ProviderCertPrefix>() || entry.CertContext == IntPtr.Zero) return false;
             using var leaf = new X509Certificate2(entry.CertContext);
-            return OpenVpnPublisher(leaf.SubjectName);
+            return publisher(leaf.SubjectName);
         }
         finally
         {

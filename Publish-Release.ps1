@@ -45,6 +45,15 @@ try {
     if ($exe.VersionInfo.ProductVersion.Split('+')[0] -cne $Version) {
         throw 'Unexpected product version in the published executable.'
     }
+    if ($env:GITHUB_ACTIONS -eq 'true') {
+        $revision = git rev-parse HEAD
+        if ($LASTEXITCODE -ne 0 -or $revision -cnotmatch '^[0-9a-f]{40}$' -or
+            $exe.VersionInfo.ProductVersion -cne "$Version+$revision" -or
+            $exe.VersionInfo.ProductName -cne 'VpnOtpAssistant' -or
+            $exe.VersionInfo.OriginalFilename -cne 'VpnOtpAssistant.dll') {
+            throw 'The release executable does not match the checked-out commit or updater identity.'
+        }
+    }
 
     $cache = (dotnet nuget locals global-packages --list --force-english-output) -replace '^global-packages:\s*', ''
     if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $cache -PathType Container)) {

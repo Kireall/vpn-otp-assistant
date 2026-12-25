@@ -3,7 +3,7 @@ using System.IO.MemoryMappedFiles;
 
 namespace VpnOtpAssistant;
 
-// One non-sensitive diagnostic enum in session memory. Nothing is written to
+// Two non-sensitive diagnostic enums in session memory. Nothing is written to
 // disk, and no value from the monitoring channel authorizes any action.
 internal enum Stage
 {
@@ -24,8 +24,8 @@ internal static class Flow
     {
         try
         {
-            buffer = MemoryMappedFile.CreateNew(Channel, 4);
-            state = buffer.CreateViewAccessor(0, 4);
+            buffer = MemoryMappedFile.CreateNew(Channel, 8);
+            state = buffer.CreateViewAccessor(0, 8);
             Record(Stage.Idle);
         }
         catch { /* Optional diagnostics must not prevent normal operation. */ }
@@ -33,6 +33,21 @@ internal static class Flow
     internal static void Record(Stage value)
     {
         try { state?.Write(0, (int)value); } catch { }
+    }
+    internal static void RecordUpdate(UpdateState value)
+    {
+        try { state?.Write(4, (int)value); } catch { }
+    }
+    internal static string LastUpdate()
+    {
+        try
+        {
+            using var file = MemoryMappedFile.OpenExisting(Channel, MemoryMappedFileRights.Read);
+            using var reader = file.CreateViewAccessor(0, 8, MemoryMappedFileAccess.Read);
+            var value = (UpdateState)reader.ReadInt32(4);
+            return Enum.IsDefined(value) ? value.ToString() : "Unknown";
+        }
+        catch { return "Unavailable"; }
     }
     internal static string Last()
     {

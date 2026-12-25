@@ -460,8 +460,13 @@ internal sealed class Watcher(Vault vault, string profile, Action<string> report
                         try { return Enrollment.Code(data, issued); }
                         finally { CryptographicOperations.ZeroMemory(data); }
                     }
-                    Show(ClientUi.Fill(view, Read, Active, Verify, Code,
-                        issued => attempt.MarkUsed(Environment.TickCount64, issued), token, Show, attempt));
+                    if (!ActivityGate.EnterLogin()) continue;
+                    try
+                    {
+                        Show(ClientUi.Fill(view, Read, Active, Verify, Code,
+                            issued => attempt.MarkUsed(Environment.TickCount64, issued), token, Show, attempt));
+                    }
+                    finally { ActivityGate.EndLogin(); }
                 }
             }
             catch (Exception)
