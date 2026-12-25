@@ -1,0 +1,75 @@
+<Window x:Class="VpnOtpAssistant.SetupWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Автоввод VPN" Background="#F4F6FA"
+ Width="536" MinWidth="465" SizeToContent="Height" MaxHeight="760" WindowStartupLocation="CenterScreen"
+ FontFamily="Segoe UI" FontSize="14" Foreground="#142741" UseLayoutRounding="True">
+ <Window.Resources>
+  <Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap"/></Style>
+  <Style x:Key="Caption" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+   <Setter Property="Foreground" Value="#4B6077"/><Setter Property="FontSize" Value="13"/>
+  </Style>
+  <Style TargetType="Button">
+   <Setter Property="Padding" Value="16,10"/><Setter Property="Cursor" Value="Hand"/>
+   <Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Background" Value="#E6EEF9"/>
+   <Setter Property="Foreground" Value="#174A8D"/>
+   <Setter Property="Template">
+    <Setter.Value>
+     <ControlTemplate TargetType="Button">
+      <Border Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}" CornerRadius="7">
+       <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+      </Border>
+      <ControlTemplate.Triggers>
+       <Trigger Property="IsMouseOver" Value="True"><Setter Property="Opacity" Value=".84"/></Trigger>
+       <Trigger Property="IsPressed" Value="True"><Setter Property="Opacity" Value=".68"/></Trigger>
+       <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".5"/></Trigger>
+      </ControlTemplate.Triggers>
+     </ControlTemplate>
+    </Setter.Value>
+   </Setter>
+  </Style>
+ </Window.Resources>
+ <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+  <StackPanel Margin="26,22,26,24">
+   <DockPanel Margin="0,0,0,16">
+    <Border DockPanel.Dock="Left" Width="46" Height="46" CornerRadius="12" Background="#1355AC" Margin="0,0,14,0">
+     <Path Stroke="White" StrokeThickness="1.8" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+       HorizontalAlignment="Center" VerticalAlignment="Center" Data="M12,1 L22,5 V12 Q22,20 12,25 Q2,20 2,12 V5 Z M7,12 L11,16 L17,9"/>
+    </Border>
+    <StackPanel>
+     <TextBlock FontSize="22" FontWeight="SemiBold">Автоввод кода VPN</TextBlock>
+     <TextBlock Style="{StaticResource Caption}">OpenVPN Connect   ·   Этот компьютер</TextBlock>
+    </StackPanel>
+   </DockPanel>
+   <Border Background="White" BorderBrush="#DFE5EE" BorderThickness="1" CornerRadius="12" Padding="19,17">
+    <StackPanel>
+     <TextBlock FontWeight="SemiBold">Название профиля VPN</TextBlock>
+     <TextBlock Style="{StaticResource Caption}" Margin="0,4,0,9">Введите название точно как на главном экране OpenVPN Connect, с учётом регистра.</TextBlock>
+     <TextBox x:Name="Profile" Padding="9,7" MaxLength="255" BorderBrush="#A9B9CB" AutomationProperties.Name="Название профиля"/>
+     <Separator Margin="0,14" Background="#E0E7F0"/>
+     <TextBlock FontWeight="SemiBold">Ключ для одноразовых кодов</TextBlock>
+     <TextBlock x:Name="Explanation" Style="{StaticResource Caption}" Margin="0,4,0,12">Используйте исходный QR-код настройки VPN или секретный ключ. Приложение на телефоне продолжит работать.</TextBlock>
+     <WrapPanel>
+      <Button Content="Выбрать QR-код" Click="SelectQr" Margin="0,0,6,4"/>
+      <Button Content="Ввести ключ" Click="Manual" Margin="0,0,0,4" Background="#F3F5F9"/>
+     </WrapPanel>
+     <DockPanel x:Name="KeyPanel" Visibility="Collapsed" Margin="0,10,0,0">
+      <Button DockPanel.Dock="Right" Click="UseKey" Content="Проверить" Margin="8,0,0,0"/>
+      <PasswordBox x:Name="Key" Padding="8,7" MaxLength="4096" BorderBrush="#A9B9CB" AutomationProperties.Name="Ключ Base32 или otpauth"/>
+     </DockPanel>
+     <Border x:Name="PreviewPanel" Visibility="Collapsed" Background="#EDF7F5" CornerRadius="7" Margin="0,10,0,0" Padding="13,10">
+      <DockPanel>
+       <TextBlock x:Name="Digits" FontFamily="Consolas" FontSize="24" FontWeight="Bold" VerticalAlignment="Center" Foreground="#126451" Margin="0,0,18,0"/>
+       <StackPanel><TextBlock Text="Сравните код с Яндекс ID" FontWeight="SemiBold"/><TextBlock x:Name="Seconds" Style="{StaticResource Caption}"/></StackPanel>
+      </DockPanel>
+     </Border>
+     <TextBlock x:Name="Error" Visibility="Collapsed" Foreground="#B32C25" Margin="0,10,0,0"/>
+    </StackPanel>
+   </Border>
+   <CheckBox x:Name="OnLogin" Content="Запускать при входе в Windows" Margin="1,17,0,9" VerticalContentAlignment="Center"/>
+   <TextBlock Style="{StaticResource Caption}" Margin="1,0,1,16">Каждый автоввод требует подтверждения Windows Hello. Вводите PIN только в системном окне. Ключ шифруется для вашей учётной записи Windows. Если пароль VPN сохранён, оба фактора будут на ПК. Используйте только с разрешения организации.</TextBlock>
+   <DockPanel>
+    <Button Content="Закрыть" Click="Dismiss" Background="#E8EDF4" Foreground="#263F5E" DockPanel.Dock="Left" Margin="0,0,10,0"/>
+    <Button x:Name="Enable" Click="Save" Content="Код совпал, включить" Background="#1355AC" Foreground="White" IsEnabled="False"/>
+   </DockPanel>
+  </StackPanel>
+ </ScrollViewer>
+</Window>
