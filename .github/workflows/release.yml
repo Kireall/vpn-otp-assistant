@@ -108,7 +108,7 @@ jobs:
           archive="VpnOtpAssistant-$VERSION-win-x64.zip"
           [[ "$tag" == "v$VERSION" || "$tag" == "$VERSION" ]]
           [[ "$(gh api "repos/$GH_REPO/commits/$tag" --jq .sha)" == "$COMMIT" ]]
-          [[ "$(sha256sum -- "$archive")" == "$SHA256  $archive" ]]
+          [[ "$(sha256sum -- "$archive" | cut -d ' ' -f1)" == "$SHA256" ]]
           [[ "$(tr -d '\r' < SHA256SUMS.txt)" == "$SHA256  $archive" ]]
 
           options=()
