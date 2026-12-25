@@ -27,7 +27,7 @@
 4. Запустите `VpnOtpAssistant.exe` от обычного пользователя. Отдельно устанавливать .NET для готового EXE не требуется. Сборка помощника не подписана сертификатом издателя.
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\VpnOtpAssistant-1.0.0-win-x64.zip
+Get-FileHash -Algorithm SHA256 .\VpnOtpAssistant-*-win-x64.zip
 ```
 
 ### Первая настройка
@@ -86,23 +86,41 @@ foreach ($option in '--hello-status', '--verify-client') {
 
 **Удаление.** Выберите **Удалить ключ…** в трее, чтобы удалить локальную копию ключа, отключить автозапуск и закрыть помощник. Затем можно удалить папку `app`. Это не отзывает ключ на сервере и не удаляет его с телефона.
 
+## Автоматическая публикация
+
+[Windows release](https://github.com/Kireall/vpn-otp-assistant/actions/workflows/release.yml) собирает приложение после отправки нового тега версии. Для выпуска используйте коммит, который уже содержит [файл workflow](.github/workflows/release.yml). Например, чтобы выпустить версию `1.2.3`, выполните на нужном коммите
+
+```powershell
+git tag -a v1.2.3 -m "VPN OTP Assistant v1.2.3"
+git push origin refs/tags/v1.2.3
+```
+
+Версия для EXE и ZIP берётся из тега. Обновлять `Version` в проекте перед выпуском не требуется. Поддерживаются теги `v1.2.3` и `1.2.3`. Суффикс, например в `v1.2.3-rc.1`, создаёт предварительный релиз, который не заменяет последний стабильный выпуск.
+
+GitHub Actions запускает тесты на Windows, собирает автономный EXE, проверяет его версию и содержимое ZIP. В [Releases](https://github.com/Kireall/vpn-otp-assistant/releases) попадают проверенный архив и `SHA256SUMS.txt`. Для публикации используется встроенный токен GitHub с правом записи только в задаче публикации.
+
+**Проверка без релиза.** В разделе **Actions → Windows release → Run workflow** выберите ветку и тестовую версию. Готовая сборка доступна в **Artifacts → windows-x64** в течение семи дней. Ручной запуск не создаёт тег и не публикует релиз. Отправка обычных коммитов в ветку, удаление или перенос тега также не запускают публикацию.
+
 ## Сборка
 
-На Windows 11 с .NET SDK 8 выполните в корне проекта команды ниже. Для релиза 1.0.0 использовался SDK 8.0.409.
+На Windows 11 установите .NET SDK 8.0.409, указанный в [global.json](global.json), и выполните в корне проекта команды ниже.
 
 ```powershell
 dotnet restore --locked-mode --source https://api.nuget.org/v3/index.json
 dotnet build --no-restore
+dotnet .\bin\Debug\net8.0-windows10.0.22000.0\VpnOtpAssistant.dll --ci-test
 dotnet .\bin\Debug\net8.0-windows10.0.22000.0\VpnOtpAssistant.dll --self-test
 dotnet .\bin\Debug\net8.0-windows10.0.22000.0\VpnOtpAssistant.dll --ui-test
 ```
 
-`--self-test` проверяет генерацию кодов на синтетических данных, QR, DPAPI, обработку повторных подключений и подлинность установленного OpenVPN Connect. Для `--ui-test` нужен интерактивный рабочий стол. Тест использует собственные окна и вымышленные данные. Оба режима доступны только в Debug и не подключаются к VPN.
+`--ci-test` проверяет генерацию кодов на синтетических данных, QR, DPAPI, обработку повторных подключений и проверку файлов без установленного VPN. `--self-test` дополнительно проверяет подлинность установленного OpenVPN Connect. Для `--ui-test` нужен интерактивный рабочий стол. Тест использует собственные окна и вымышленные данные. Эти режимы доступны только в Debug и не подключаются к VPN.
 
 Для подготовки автономного ZIP и контрольной суммы запустите [Publish-Release.ps1](Publish-Release.ps1) в PowerShell 7. Результат появится в `artifacts`. Скрипт не публикует файлы в сети.
 
 ```powershell
-.\Publish-Release.ps1
+.\Publish-Release.ps1 -Version 1.2.3
 ```
+
+Без параметра `-Version` используется версия из файла проекта.
 
 Зависимости проекта — [Otp.NET](LICENSE-Otp.NET.txt) и [ZXing.Net](LICENSE-ZXing.Net.txt). Их версии зафиксированы в `packages.lock.json`. Для автономной сборки используется отдельный `packages.win-x64.lock.json`. Условия использования [Windows SDK](https://aka.ms/WinSDKLicenseURL) распространяются на соответствующие компоненты Microsoft.

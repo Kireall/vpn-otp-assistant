@@ -13,7 +13,7 @@ internal static class ClientInstallationTests
         if (!condition) throw new InvalidOperationException("Client verification: " + reason);
     }
 
-    internal static void Run()
+    internal static void Run(bool requireClient)
     {
         // Hypothetical metadata for future releases, not real software versions.
         foreach (string version in new[] { "3.9.0", "3.10.0", "4.0.0", "5.12.0.10", "6.1.2-100" })
@@ -45,11 +45,14 @@ internal static class ClientInstallationTests
             Require(!CodeSigning.Verify(microsoft, out var status), "other vendor's binary");
             Console.WriteLine($"Different publisher rejected (WinVerifyTrust 0x{status:X8}).");
         }
-        var result = ClientInstallation.Verify(out var installed);
-        Require(result == ClientProblem.None, $"{result}, 0x{installed.SignatureStatus:X8}");
-        var sw = Stopwatch.StartNew();
-        for (int i=0; i<30; i++) Require(installed.Current(), "healthy installation changed unexpectedly");
-        Console.WriteLine($"Trusted installation {installed.Version}. Mean metadata check {sw.Elapsed.TotalMilliseconds/30:F2} ms.");
+        if (requireClient)
+        {
+            var result = ClientInstallation.Verify(out var installed);
+            Require(result == ClientProblem.None, $"{result}, 0x{installed.SignatureStatus:X8}");
+            var sw = Stopwatch.StartNew();
+            for (int i=0; i<30; i++) Require(installed.Current(), "healthy installation changed unexpectedly");
+            Console.WriteLine($"Trusted installation {installed.Version}. Mean metadata check {sw.Elapsed.TotalMilliseconds/30:F2} ms.");
+        }
 
         var folder = Directory.CreateTempSubdirectory("VpnOtp-FileMark-");
         var path = Path.Combine(folder.FullName, "fixture.bin");

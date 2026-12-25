@@ -49,7 +49,7 @@ internal static class Program
         if (args is ["--check"])
             return System.Threading.Tasks.Task.Run(ClientUi.CheckCurrentWindow).GetAwaiter().GetResult();
 #if DEBUG
-        if (args is ["--self-test"] or ["--ui-test"])
+        if (args is ["--self-test"] or ["--ci-test"] or ["--ui-test"])
         {
             try
             {
@@ -64,8 +64,9 @@ internal static class Program
                     AttemptTests.Run();
                     SetupTests.Run();
                     AsarIntegrityTests.Run();
-                    ClientInstallationTests.Run();
-                    if (!TrustedClient.CheckFiles() || TrustedClient.StillActive(IntPtr.Zero, 0))
+                    bool requireClient = args[0] == "--self-test";
+                    ClientInstallationTests.Run(requireClient);
+                    if ((requireClient && !TrustedClient.CheckFiles()) || TrustedClient.StillActive(IntPtr.Zero, 0))
                         throw new InvalidOperationException("Client verification failed.");
                 }
                 Console.WriteLine("OK " + args[0]);
